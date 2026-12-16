@@ -55,9 +55,9 @@ function paintPanels(sceneIndex, t) {
 }
 
 // Small twin preview used on the title and end screens: both panels of
-// scene 1 side by side at the given scale, two rings already marked.
+// the Coral Aquarium House side by side, two rings already marked.
 function drawTwinPreview(c, x, y, scale) {
-  paintPanels(0, frozenTime !== null ? frozenTime : performance.now() / 1000);
+  paintPanels(7, frozenTime !== null ? frozenTime : performance.now() / 1000);
   const w = PANEL_W * scale;
   const h = PANEL_H * scale;
   const gap = 14;
@@ -68,9 +68,9 @@ function drawTwinPreview(c, x, y, scale) {
   c.drawImage(leftPanel, x, y, w, h);
   c.drawImage(rightPanel, x + w + gap, y, w, h);
   c.restore();
-  const scene = SCENES[0];
+  const scene = SCENES[7];
   for (const panelX of [x, x + w + gap]) {
-    for (const i of [0, 3]) {
+    for (const i of [0, 1]) {
       const centre = diffCentre(scene, scene.diffs[i]);
       c.beginPath();
       c.arc(panelX + centre.x * scale, y + centre.y * scale, centre.r * 0.82 * scale, 0, Math.PI * 2);
@@ -365,8 +365,8 @@ function drawPlay(c, t) {
     c.strokeRect(LEFT_X + 4, PANEL_Y + 4, PANEL_W - 8, PANEL_H - 8);
   }
   drawVersusBadge(c, game);
-  drawRelic(c, game, scene, t);
   drawMarkers(c, game, scene, popAge, t);
+  drawRelic(c, game, scene, t);
   if ((input.mouseInPanel || input.cursorActive) && !game.paused && game.screen === 'play') {
     drawLoupe(c, input.cursorX, input.cursorY);
   }
@@ -429,31 +429,31 @@ function applyShotState(name) {
     Object.assign(game, createGame());
     game.screen = 'end';
     game.finishedAll = true;
-    game.score = 19056;
+    game.score = 22480;
     game.totalFound = TOTAL_DIFFERENCES;
     game.bestCombo = 8;
     game.bestBloom = 8;
     game.wrongs = 3;
     game.unlocked = SCENES.length;
-    game.relics = SCENES.map((_, i) => i !== 10);
+    game.relics = SCENES.map((_, i) => i !== 12);
     game.sceneResults = SCENES.map((s, i) => ({
       name: s.name, found: 8, of: 8, secondsUsed: 58 + i * 3,
       wrongs: i === 2 ? 2 : i === 4 ? 1 : 0, score: 1500 + i * 16, cleared: true, bonus: 700,
     }));
     return;
   }
-  const sceneIndex = name === 'play' ? 6 : 2; // Moonlit Fernery / Butterfly Dome
+  const sceneIndex = name === 'play' ? 12 : 7; // Crystal Cave / Coral Aquarium
   Object.assign(game, createGame());
   game.unlocked = SCENES.length;
-  game.score = name === 'play' ? 7380 : 3450;
+  game.score = name === 'play' ? 9240 : 6850;
   game.wrongs = 1;
-  game.relics = SCENES.map((_, i) => i < (name === 'play' ? 6 : 2));
+  game.relics = SCENES.map((_, i) => i < (name === 'play' ? 9 : 7));
   startScene(game, sceneIndex);
   game.toast = name === 'play'
-    ? 'The lantern turned icy blue  +180  Bloom x3'
-    : 'Wing Relic still hiding - click the golden butterfly!';
+    ? 'The lantern turned rose pink  +180  Bloom x3'
+    : 'Coral Relic still hiding - click the golden butterfly!';
   game.toastTimer = 9;
-  const foundIdx = name === 'play' ? [0, 2, 5] : [0, 1, 3, 5, 6];
+  const foundIdx = name === 'play' ? [0, 2, 5] : [0, 1, 2, 4, 6];
   for (const i of foundIdx) {
     game.found[i] = true;
     game.totalFound++;
@@ -464,18 +464,18 @@ function applyShotState(name) {
   game.bloom = game.combo;
   game.bestBloom = game.bloom;
   game.hintsLeft = 2;
-  game.timeLeft = name === 'play' ? 74 : 82;
+  game.timeLeft = name === 'play' ? 64 : 68;
   popAge = game.found.map(() => 9);
   if (name === 'play') {
     blink = true;
     game.hintIndex = 1;
     game.hintTimer = 3;
-    input.cursorX = 438;
-    input.cursorY = 428;
+    input.cursorX = 484;
+    input.cursorY = 396;
     input.cursorActive = true;
   } else {
-    input.cursorX = 318;
-    input.cursorY = 250;
+    input.cursorX = 424;
+    input.cursorY = 262;
     input.cursorActive = true;
   }
 }
@@ -520,7 +520,7 @@ function runSelfTest() {
   report.blinkByKey = blink;
   window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
   report.ok = report.problems.length === 0 && finds === 8
-    && TOTAL_DIFFERENCES === 96 && SCENES.length === 12
+    && TOTAL_DIFFERENCES === 112 && SCENES.length === 14
     && report.relicKind === 'relic' && report.relicScore === 250
     && report.bloomAfterScene0 === 8 && report.bloomAfterFind === 1
     && report.bloomAfterWrong === 0

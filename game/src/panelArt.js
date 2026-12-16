@@ -1,10 +1,13 @@
 // panelArt.js - draws one conservatory panel (600x560) as a rich vector
-// illustration: gradient sky or night, sun or moon, clouds, arched glass
-// with shine, bunting, vines, tiled floor with a patterned rug, a shelf,
-// themed weather (rain, snow, bubbles, fireflies, falling leaves, dunes),
-// then every object in the scene list, finished with a foreground frame
-// of leaves and flowers and a soft vignette. The same function paints
-// both twins; the right twin simply receives mutated objects and flags.
+// illustration: gradient sky or night, a far silhouette layer of domes
+// and treeline, god-ray light shafts, sun or moon, clouds, arched glass
+// with shine and rivets, bunting, vines, tiled floor with a patterned
+// rug, a shelf, themed weather (rain, snow, bubbles with reef fish and
+// jellyfish, fireflies, falling leaves, dunes, crystal glow, candy
+// sprinkles), then every object in the scene list with contact shadows,
+// finished with a foreground frame of leaves and flowers top and bottom
+// and a soft vignette. The same function paints both twins; the right
+// twin simply receives mutated objects and flags.
 
 import { PANEL_W, PANEL_H } from './scenes.js';
 
@@ -138,7 +141,21 @@ function drawSunAndClouds(ctx, scene, flags, t) {
     }
     ctx.restore();
   }
-  if (!scene.night) {
+  if (scene.id === 'coral') {
+    // No sun underwater: a bright rippling surface band instead.
+    const surf = ctx.createLinearGradient(0, 0, 0, 64);
+    surf.addColorStop(0, 'rgba(220,250,255,0.95)');
+    surf.addColorStop(1, 'rgba(160,240,255,0)');
+    ctx.fillStyle = surf;
+    ctx.fillRect(0, 0, PANEL_W, 64);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 3.5;
+    for (let i = 0; i < 7; i++) {
+      ctx.beginPath();
+      ctx.arc(46 + i * 86 + Math.sin(t * 2 + i * 1.8) * 8, 20 + (i % 2) * 16, 26, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+    }
+  } else if (!scene.night) {
     const halo = ctx.createRadialGradient(sx, sy, 12, sx, sy, 92);
     halo.addColorStop(0, 'rgba(255,220,90,0.55)');
     halo.addColorStop(1, 'rgba(255,220,90,0)');
@@ -190,6 +207,20 @@ function drawGlassArches(ctx, scene, flags) {
     line(ctx, x + archW / 2, 26, x + archW / 2, 412, scene.frame, 4);
     line(ctx, x + 10, 210, x + archW - 10, 210, scene.frame, 4);
     line(ctx, x + 10, 316, x + archW - 10, 316, scene.frame, 3);
+    // Inner highlight and brass rivets so the frame reads as real glass.
+    ctx.beginPath();
+    ctx.moveTo(x + 20, 412);
+    ctx.lineTo(x + 20, 122);
+    ctx.quadraticCurveTo(x + 20, 34, x + archW / 2, 34);
+    ctx.quadraticCurveTo(x + archW - 20, 34, x + archW - 20, 122);
+    ctx.lineTo(x + archW - 20, 412);
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    for (const ry of [150, 262, 372]) {
+      circ(ctx, x + 10, ry, 4, '#ffd60a');
+      circ(ctx, x + archW - 10, ry, 4, '#ffd60a');
+    }
   }
   // Glass shine streaks.
   ctx.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -273,10 +304,22 @@ function drawFloor(ctx, scene, flags) {
     line(ctx, 0, y0, PANEL_W, y0, 'rgba(120,90,50,0.35)', 2);
   }
   for (let c = 0; c <= 8; c++) line(ctx, c * PANEL_W / 8, top, c * PANEL_W / 8, PANEL_H, 'rgba(120,90,50,0.3)', 2);
-  // Centre rug the foreground animals sit on.
+  // Gloss sheen sweeping the tiles.
+  ctx.fillStyle = 'rgba(255,255,255,0.20)';
+  ctx.beginPath();
+  ctx.moveTo(60, PANEL_H);
+  ctx.lineTo(300, top);
+  ctx.lineTo(430, top);
+  ctx.lineTo(250, PANEL_H);
+  ctx.closePath();
+  ctx.fill();
+  // Centre rug the foreground animals sit on, with a dotted pattern.
   ell(ctx, 300, 528, 196, 30, shade(scene.accent, 60));
   ell(ctx, 300, 528, 168, 23, shade(scene.accent, 95));
   ell(ctx, 300, 528, 120, 15, shade(scene.accent, 130));
+  for (let i = 0; i < 11; i++) {
+    circ(ctx, 152 + i * 30, 528 + (i % 2 ? -7 : 7), 4.5, 'rgba(255,255,255,0.8)');
+  }
 }
 
 function drawShelf(ctx, scene) {
@@ -362,6 +405,117 @@ function drawSceneExtras(ctx, scene, t) {
       ctx.closePath();
       ctx.fill();
     }
+    // Reef life behind the glass: a drifting fish school, two glowing
+    // jellyfish, swaying seaweed and caustic light arcs on the sand.
+    const fishCols = ['#ffd60a', '#ff8fab', '#4cc9f0', '#ff8500', '#c77dff', '#06d6a0'];
+    for (let i = 0; i < 9; i++) {
+      const fx = ((hash(i + 3100) * 700 + t * (14 + i * 3)) % 700) - 50;
+      const fy = 90 + hash(i + 3200) * 240 + Math.sin(t * 2 + i * 2.2) * 9;
+      const fs = 0.65 + hash(i + 3300) * 0.6;
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.scale(fs, fs);
+      ell(ctx, 0, 0, 21, 11, fishCols[i % fishCols.length]);
+      ctx.beginPath();
+      ctx.moveTo(-18, 0);
+      ctx.lineTo(-34, -12);
+      ctx.lineTo(-34, 12);
+      ctx.closePath();
+      ctx.fillStyle = shade(fishCols[i % fishCols.length], -36);
+      ctx.fill();
+      ell(ctx, 2, -9, 9, 6, shade(fishCols[i % fishCols.length], 40), -0.5);
+      circ(ctx, 12, -3, 3, '#123524');
+      ctx.restore();
+    }
+    for (const [jx, jy, jc] of [[508, 120, '#ff8fab'], [84, 300, '#c77dff']]) {
+      const pulse = 1 + Math.sin(t * 2.6 + jx) * 0.08;
+      const bobY = jy + Math.sin(t * 1.4 + jx) * 10;
+      ctx.save();
+      ctx.translate(jx, bobY);
+      ctx.scale(pulse, pulse);
+      ctx.beginPath();
+      ctx.arc(0, 0, 30, Math.PI, Math.PI * 2);
+      ctx.quadraticCurveTo(16, 12, 0, 6);
+      ctx.quadraticCurveTo(-16, 12, -30, 0);
+      ctx.closePath();
+      ctx.fillStyle = jc;
+      ctx.globalAlpha = 0.82;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ell(ctx, -10, -14, 11, 7, 'rgba(255,255,255,0.75)', -0.5);
+      ctx.strokeStyle = jc;
+      ctx.lineWidth = 4;
+      for (let k = -2; k <= 2; k++) {
+        ctx.beginPath();
+        ctx.moveTo(k * 11, 8);
+        ctx.quadraticCurveTo(k * 11 + Math.sin(t * 3 + k) * 7, 30, k * 11 - Math.sin(t * 3 + k) * 7, 54);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    for (let i = 0; i < 7; i++) {
+      const wx = 36 + i * 88 + hash(i + 3400) * 30;
+      ctx.beginPath();
+      ctx.moveTo(wx, 416);
+      ctx.quadraticCurveTo(wx + Math.sin(t * 1.8 + i) * 16, 356, wx + Math.sin(t * 1.8 + i + 1) * 22, 300);
+      ctx.strokeStyle = 'rgba(13,148,136,0.65)';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      leaf(ctx, wx + Math.sin(t * 1.8 + i) * 14, 348, -0.9, 30, 'rgba(20,184,166,0.7)');
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.arc(70 + i * 96, 428 + (i % 2) * 22, 34, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    }
+  }
+  if (scene.extra === 'crystals') {
+    // Giant glowing shard silhouettes in the deep background.
+    const shardCols = ['rgba(76,201,240,0.5)', 'rgba(199,125,255,0.5)', 'rgba(6,214,160,0.45)', 'rgba(255,143,171,0.45)'];
+    for (let i = 0; i < 8; i++) {
+      const bx = 30 + i * 80 + hash(i + 3500) * 34;
+      const bh = 150 + hash(i + 3600) * 190;
+      const bw = 26 + hash(i + 3700) * 22;
+      ctx.beginPath();
+      ctx.moveTo(bx - bw, 416);
+      ctx.lineTo(bx - bw * 0.3, 416 - bh * 0.72);
+      ctx.lineTo(bx + Math.sin(t + i) * 3, 416 - bh);
+      ctx.lineTo(bx + bw * 0.45, 416 - bh * 0.6);
+      ctx.lineTo(bx + bw, 416);
+      ctx.closePath();
+      ctx.fillStyle = shardCols[i % shardCols.length];
+      ctx.fill();
+      line(ctx, bx, 416 - bh + 8, bx - bw * 0.2, 410, 'rgba(255,255,255,0.55)', 3);
+    }
+    for (let i = 0; i < 34; i++) {
+      const x = hash(i + 3800) * PANEL_W;
+      const y = 40 + hash(i + 3900) * 360;
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 2.6 + i * 1.9));
+      circ(ctx, x, y, 2.4 * tw + 1, 'rgba(190,240,255,' + (0.35 + tw * 0.6) + ')');
+    }
+  }
+  if (scene.extra === 'sprinkles') {
+    const cols = ['#ff2e88', '#ffb703', '#06d6a0', '#4cc9f0', '#9d4edd', '#ff8500'];
+    for (let i = 0; i < 64; i++) {
+      const x = (hash(i + 4000) * PANEL_W + Math.sin(t * 1.6 + i * 2) * 18 + PANEL_W) % PANEL_W;
+      const y = (hash(i + 4100) * 440 + t * (24 + hash(i) * 30)) % 440;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 2.2 + i * 1.7);
+      rr(ctx, -8, -2.6, 16, 5.2, 2.6, cols[i % cols.length]);
+      ctx.restore();
+    }
+    // Sugar-glass rainbow arcs behind the beds.
+    const bands = ['rgba(255,46,136,0.4)', 'rgba(255,183,3,0.4)', 'rgba(6,214,160,0.4)', 'rgba(76,201,240,0.4)'];
+    bands.forEach((band, i) => {
+      ctx.beginPath();
+      ctx.arc(300, 430, 300 - i * 26, Math.PI, Math.PI * 2);
+      ctx.strokeStyle = band;
+      ctx.lineWidth = 20;
+      ctx.stroke();
+    });
   }
   if (scene.extra === 'snow') {
     for (let i = 0; i < 80; i++) {
@@ -420,6 +574,16 @@ function drawSceneExtras(ctx, scene, t) {
 // corners plus a vignette, so panels read as layered illustration.
 function drawForeground(ctx, scene, t) {
   const sway = Math.sin(t * 1.1) * 3;
+  // Hanging leaf canopy across the top corners for depth framing.
+  for (const dir of [-1, 1]) {
+    const bx = dir < 0 ? -6 : PANEL_W + 6;
+    for (let k = 0; k < 5; k++) {
+      const a = dir < 0 ? 0.55 + k * 0.3 : Math.PI - 0.55 - k * 0.3;
+      leaf(ctx, bx - sway * dir, -8, a, 84 - k * 8, k % 2 ? 'rgba(27,122,67,0.82)' : 'rgba(45,150,90,0.82)');
+    }
+    circ(ctx, dir < 0 ? 34 : PANEL_W - 34, 26, 9, scene.accent);
+    circ(ctx, dir < 0 ? 34 : PANEL_W - 34, 26, 4.5, '#ffd60a');
+  }
   for (const dir of [-1, 1]) {
     const bx = dir < 0 ? -8 : PANEL_W + 8;
     for (let k = 0; k < 6; k++) {
@@ -456,6 +620,40 @@ export function drawBackdrop(ctx, scene, flags, t) {
   grad.addColorStop(1, scene.sky[2]);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, PANEL_W, PANEL_H);
+  // Far silhouette layer: distant glass domes and a soft treeline, so
+  // every panel has three depths before the props even start.
+  ctx.fillStyle = scene.night ? 'rgba(120,140,230,0.22)' : 'rgba(255,255,255,0.34)';
+  for (const [dx, dr] of [[104, 92], [300, 122], [498, 96]]) {
+    ctx.beginPath();
+    ctx.arc(dx, 412, dr, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = scene.night ? 'rgba(160,180,255,0.3)' : 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  ctx.fillStyle = shade(scene.hill, 34);
+  ctx.globalAlpha = 0.55;
+  ctx.beginPath();
+  ctx.moveTo(0, 412);
+  for (let i = 0; i <= 12; i++) {
+    ctx.quadraticCurveTo(i * 50 + 25, 330 + hash(i + 55) * 44, (i + 1) * 50, 386 + hash(i + 66) * 20);
+  }
+  ctx.lineTo(600, 412);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  // God-ray shafts slanting through the glass (moon shafts at night).
+  ctx.fillStyle = scene.night ? 'rgba(170,200,255,0.10)' : 'rgba(255,236,170,0.16)';
+  for (const off of [-70, 120, 320]) {
+    ctx.beginPath();
+    ctx.moveTo(off, 0);
+    ctx.lineTo(off + 74, 0);
+    ctx.lineTo(off + 236, 430);
+    ctx.lineTo(off + 118, 430);
+    ctx.closePath();
+    ctx.fill();
+  }
   // Rolling hills behind the glass.
   ctx.beginPath();
   ctx.moveTo(0, 412);
@@ -478,7 +676,16 @@ export function drawBackdrop(ctx, scene, flags, t) {
     const tx = 24 + i * 42 + hash(i + 7) * 16;
     const ty = 388 + hash(i + 21) * 18;
     circ(ctx, tx, ty - 16, 13 + hash(i) * 7, shade(scene.hill, -44));
+    circ(ctx, tx - 5, ty - 22, 6, shade(scene.hill, -16));
     line(ctx, tx, ty, tx, ty - 8, '#6f4518', 4);
+  }
+  // Tiny wildflowers sprinkled over the near hill.
+  const bloomCols = ['#ff8fab', '#ffd60a', '#ffffff', scene.accent];
+  for (let i = 0; i < 30; i++) {
+    const fx = 16 + hash(i + 4400) * 568;
+    const fy = 384 + hash(i + 4500) * 26;
+    circ(ctx, fx, fy, 3.2, bloomCols[i % bloomCols.length]);
+    circ(ctx, fx, fy, 1.4, '#fff7d6');
   }
   drawSunAndClouds(ctx, scene, flags, t);
   drawSceneExtras(ctx, scene, t);
@@ -1245,6 +1452,77 @@ const PAINTERS = {
     circ(ctx, 8, -48, 5, shade(ob.c, -30));
     circ(ctx, 20, -46, 4, shade(ob.c, -30));
   },
+  crystal(ctx, ob, t, i) {
+    const glow = ctx.createRadialGradient(0, -62, 6, 0, -62, 92);
+    glow.addColorStop(0, 'rgba(190,240,255,0.55)');
+    glow.addColorStop(1, 'rgba(190,240,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-96, -158, 192, 192);
+    const shards = [[0, -138, 24], [-38, -96, 17], [38, -104, 18], [-18, -72, 13], [20, -66, 12], [0, -88, 15]];
+    for (let k = 0; k < Math.min(ob.n + 1, shards.length); k++) {
+      const [dx, topY, w] = shards[k];
+      const lean = Math.sin(t * 1.6 + i + k) * 2;
+      // Left facet bright, right facet deep, white edge light between.
+      ctx.beginPath();
+      ctx.moveTo(dx - w, -6);
+      ctx.lineTo(dx + lean, topY);
+      ctx.lineTo(dx + lean, -6);
+      ctx.closePath();
+      ctx.fillStyle = shade(ob.c, 52);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(dx + lean, topY);
+      ctx.lineTo(dx + w, -6);
+      ctx.lineTo(dx + lean, -6);
+      ctx.closePath();
+      ctx.fillStyle = shade(ob.c, -34);
+      ctx.fill();
+      line(ctx, dx + lean, topY + 4, dx + lean, -10, 'rgba(255,255,255,0.85)', 3);
+      circ(ctx, dx + lean, topY + 12, 3.4, 'rgba(255,255,255,0.95)');
+    }
+    ell(ctx, 0, -5, 50, 13, '#5b4a8a');
+    ell(ctx, 0, -8, 38, 9, '#7b6ab0');
+    for (let k = 0; k < 6; k++) circ(ctx, -36 + k * 15, -10 - hash(k + i) * 5, 3.6, k % 2 ? '#c77dff' : '#4cc9f0');
+  },
+  candy(ctx, ob, t, i) {
+    const sway = Math.sin(t * 1.5 + i * 1.8) * 0.05;
+    ctx.save();
+    ctx.rotate(sway);
+    line(ctx, 0, -6, 0, -84, '#ffffff', 11);
+    line(ctx, 0, -6, 0, -84, 'rgba(201,24,74,0.35)', 4);
+    // Swirled lollipop head: ob.n candy rings, so count diffs read clearly.
+    circ(ctx, 0, -116, 44, ob.c);
+    const ringCols = ['#ffffff', shade(ob.c, 58), '#ffd60a', shade(ob.c, -30), '#ffffff'];
+    for (let k = 0; k < Math.min(ob.n + 1, 5); k++) {
+      ctx.beginPath();
+      ctx.arc(0, -116, 44 - k * 9, t * 0.7 + k * 1.4, t * 0.7 + k * 1.4 + Math.PI * 1.45);
+      ctx.strokeStyle = ringCols[k % ringCols.length];
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+    }
+    circ(ctx, 0, -116, 8, '#ffffff');
+    ell(ctx, -16, -134, 15, 8, 'rgba(255,255,255,0.65)', -0.6);
+    ctx.restore();
+    // Wrapped sweets scattered at the base.
+    for (const [dx, dc] of [[-38, '#ffb703'], [38, '#06d6a0']]) {
+      circ(ctx, dx, -14, 11, dc);
+      ctx.beginPath();
+      ctx.moveTo(dx - 10, -14);
+      ctx.lineTo(dx - 24, -22);
+      ctx.lineTo(dx - 22, -6);
+      ctx.closePath();
+      ctx.fillStyle = shade(dc, 40);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(dx + 10, -14);
+      ctx.lineTo(dx + 24, -22);
+      ctx.lineTo(dx + 22, -6);
+      ctx.closePath();
+      ctx.fillStyle = shade(dc, 40);
+      ctx.fill();
+    }
+    pot(ctx, 0, 0, 54, 36, '#ff8fab', ob.pat);
+  },
   birdcage(ctx, ob, t, i) {
     line(ctx, 0, -150, 0, -128, '#6f4518', 4);
     circ(ctx, 0, -154, 7, ob.c);
@@ -1278,7 +1556,10 @@ export function drawPanel(ctx, scene, objects, flags, t) {
   drawBackdrop(ctx, scene, flags, t);
   const order = objects.map((ob, i) => [ob, i]).sort((a, b) => a[0].y - b[0].y);
   for (const [ob, i] of order) {
-    if (ob.sh) ell(ctx, ob.x, ob.y + 4, 40 * ob.s, 9 * ob.s, 'rgba(70,50,20,0.22)');
+    if (ob.sh) {
+      ell(ctx, ob.x + 5, ob.y + 5, 44 * ob.s, 10 * ob.s, 'rgba(70,50,20,0.20)');
+      ell(ctx, ob.x, ob.y + 3, 32 * ob.s, 7.5 * ob.s, 'rgba(50,35,15,0.28)');
+    }
     ctx.save();
     ctx.translate(ob.x, ob.y);
     ctx.scale((ob.flip ? -1 : 1) * ob.s, ob.s);

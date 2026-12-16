@@ -14,7 +14,7 @@ export function diffCentre(scene, diff) {
     armchair: 56, birdcage: 82, umbrella: 84, clock: 52, gear: 40,
     bookshelf: 56, telescope: 62, globe: 58, fern: 58, plant: 56,
     cactus: 84, lantern: 56, pumpkin: 36, snowman: 76, coral: 66,
-    jar: 48, pine: 92, seahorse: 52,
+    jar: 48, pine: 92, seahorse: 52, crystal: 72, candy: 96,
   };
   const lift = (lifts[ob.t] !== undefined ? lifts[ob.t] : 44) * ob.s;
   return { x: ob.x, y: Math.max(30, ob.y - lift), r: diff.r };

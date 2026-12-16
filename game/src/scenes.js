@@ -1,10 +1,11 @@
-// scenes.js - the twelve conservatory scenes of The Glasshouse Twins:
+// scenes.js - the fourteen conservatory scenes of The Glasshouse Twins:
 // Morning, Fern Library, Butterfly Dome, Clockwork, Rain, Sunset Aviary,
 // Moonlit Fernery, Coral Aquarium House, Autumn Harvest Hall, Snow Globe
-// Conservatory, Desert Cactus Dome and Firefly Night Garden. Pure data:
-// palette, backdrop flags, the object list both panels share, a hidden
-// golden relic butterfly per scene (Relic Hunt), and eight planted
-// differences per scene (96 in total). Panel space is 600x560; an
+// Conservatory, Desert Cactus Dome, Firefly Night Garden, Crystal Cave
+// and Candy Greenhouse. Pure data: palette, backdrop flags,
+// the object list both panels share, a hidden golden relic butterfly per
+// scene (Relic Hunt), and eight planted differences per scene (112 in
+// total). Panel space is 600x560; an
 // object's x is its centre, y is the base it stands on.
 
 export const PANEL_W = 600;
@@ -599,6 +600,105 @@ export const SCENES = [
       { flag: 'bunting', to: 8, x: 300, y: 40, r: 48, label: 'Three bunting flags vanished' },
     ],
   },
+  {
+    id: 'crystal',
+    name: 'Crystal Cave',
+    tag: 'Glowing shards under glass',
+    seconds: 100,
+    hints: 2,
+    night: true,
+    extra: 'crystals',
+    sky: ['#2a1a5e', '#4a2a8e', '#8b6fd4'],
+    hill: '#2e5c5c',
+    floorA: '#e6defc',
+    floorB: '#a58fd8',
+    frame: '#5b3a9e',
+    shelf: '#4a3566',
+    accent: '#4cc9f0',
+    flags: { clouds: 1, rays: 0, paneTint: -1, tileAccent: 1, vines: 3, bunting: 9 },
+    objects: [
+      o('crystal', 70, 474, 1.1, '#4cc9f0', { n: 5 }),
+      o('fern', 152, 478, 1.05, '#12b76a'),
+      o('lantern', 234, 470, 1.0, '#ffd60a'),
+      o('crystal', 320, 474, 1.0, '#c77dff', { n: 4 }),
+      o('mushroom', 402, 484, 0.95, '#ff5d8f', { pat: 2 }),
+      o('crystal', 484, 474, 1.05, '#06d6a0', { n: 6 }),
+      o('jar', 554, 470, 0.8, '#ffe45e', { n: 4 }),
+      o('butterfly', 112, 214, 0.9, '#4cc9f0'),
+      o('bird', 212, 298, 0.85, '#e0e7ff'),
+      o('clock', 308, 198, 1.0, '#5a189a', { n: 12 }),
+      o('butterfly', 422, 188, 0.85, '#ff8fab'),
+      o('globe', 502, 306, 0.85, '#9d4edd'),
+      o('cat', 182, 544, 0.9, '#ffffff'),
+      o('snail', 338, 542, 0.8, '#c77dff'),
+      o('frog', 490, 540, 0.85, '#34d399'),
+      o('hangingplant', 176, 90, 0.9, '#1f9d74'),
+      o('hangingplant', 448, 84, 0.85, '#2a9d5c'),
+      o('key', 262, 130, 0.8, '#ffd60a'),
+      o('bee', 364, 118, 0.65, '#ffd60a'),
+      o('bookstack', 120, 306, 0.85, '#4361ee', { n: 4 }),
+      o('grapes', 540, 140, 0.7, '#9d4edd', { n: 5 }),
+    ],
+    diffs: [
+      { obj: 0, kind: 'count', to: 3, r: 46, label: 'Two crystal shards dimmed out' },
+      { obj: 2, kind: 'recolor', to: '#ff5d8f', r: 42, label: 'The lantern turned rose pink' },
+      { obj: 7, kind: 'remove', r: 38, label: 'The crystal butterfly fluttered off' },
+      { obj: 12, kind: 'shadow', r: 44, label: 'The white cat lost its shadow' },
+      { obj: 10, kind: 'scale', to: 1.45, r: 42, label: 'The rose butterfly grew bigger' },
+      { obj: 17, kind: 'remove', r: 34, label: 'The crystal key vanished' },
+      { flag: 'bunting', to: 7, x: 300, y: 40, r: 48, label: 'Two cave flags vanished' },
+      { flag: 'paneTint', to: 2, x: 500, y: 130, r: 50, label: 'The right pane tinted amber' },
+    ],
+  },
+  {
+    id: 'candy',
+    name: 'Candy Greenhouse',
+    tag: 'Lollipops and sugar glass',
+    seconds: 95,
+    hints: 2,
+    extra: 'sprinkles',
+    sky: ['#ffb3d9', '#ffd9ec', '#fff6d6'],
+    hill: '#8fe388',
+    floorA: '#fff0f7',
+    floorB: '#ffc2dd',
+    frame: '#c9184a',
+    shelf: '#9d4edd',
+    accent: '#ff2e88',
+    flags: { clouds: 3, rays: 10, paneTint: -1, tileAccent: 2, vines: 3, bunting: 11 },
+    objects: [
+      o('candy', 72, 474, 1.1, '#ff2e88', { n: 4 }),
+      o('flowerpot', 154, 480, 0.95, '#ff8fab', { n: 6, pat: 2 }),
+      o('candy', 236, 474, 0.95, '#4cc9f0', { n: 3 }),
+      o('teapot', 320, 472, 0.9, '#ff8500'),
+      o('candy', 404, 474, 1.0, '#9d4edd', { n: 5 }),
+      o('armchair', 486, 486, 1.0, '#ff5d8f'),
+      o('mushroom', 556, 488, 0.8, '#06d6a0', { pat: 2 }),
+      o('butterfly', 112, 212, 0.9, '#ff8500'),
+      o('bird', 212, 298, 0.85, '#ff2e88'),
+      o('clock', 308, 198, 1.0, '#9d4edd', { n: 6 }),
+      o('butterfly', 422, 188, 0.85, '#06d6a0'),
+      o('jar', 502, 306, 0.85, '#ffd60a', { n: 5 }),
+      o('cat', 182, 544, 0.9, '#ffffff'),
+      o('snail', 338, 542, 0.8, '#ff8fab'),
+      o('frog', 490, 540, 0.85, '#57cc99'),
+      o('hangingplant', 176, 90, 0.85, '#40916c'),
+      o('hangingplant', 448, 84, 0.8, '#52b788'),
+      o('key', 262, 130, 0.8, '#eab308'),
+      o('bee', 364, 118, 0.65, '#ffd60a'),
+      o('bookstack', 120, 306, 0.85, '#ff5d8f', { n: 4 }),
+      o('grapes', 540, 140, 0.7, '#7b2cbf', { n: 5 }),
+    ],
+    diffs: [
+      { obj: 0, kind: 'count', to: 2, r: 46, label: 'The lollipop lost two swirls' },
+      { obj: 3, kind: 'recolor', to: '#06d6a0', r: 42, label: 'The candy teapot turned mint' },
+      { obj: 7, kind: 'flip', r: 40, label: 'The orange butterfly turned around' },
+      { obj: 5, kind: 'pattern', to: 2, r: 46, label: 'The armchair gained spots' },
+      { obj: 17, kind: 'remove', r: 34, label: 'The sugar key is gone' },
+      { obj: 10, kind: 'scale', to: 1.45, r: 42, label: 'The mint butterfly grew bigger' },
+      { flag: 'clouds', to: 2, x: 470, y: 74, r: 46, label: 'A candy cloud drifted off' },
+      { flag: 'tileAccent', to: 0, x: 150, y: 512, r: 48, label: 'The sugar tiles changed pattern' },
+    ],
+  },
 ];
 
 // Relic Hunt: one golden relic butterfly hides in every scene at the
@@ -612,11 +712,13 @@ const RELIC_PLAN = [
   [540, 238, 'Rain Relic', '#38bdf8'],
   [64, 330, 'Sunset Relic', '#ff8500'],
   [66, 356, 'Moon Relic', '#c77dff'],
-  [536, 362, 'Coral Relic', '#ff6b9d'],
+  [64, 330, 'Coral Relic', '#ff6b9d'],
   [538, 238, 'Harvest Relic', '#f97316'],
   [536, 362, 'Frost Relic', '#4cc9f0'],
   [168, 356, 'Dune Relic', '#ffd60a'],
   [536, 238, 'Firefly Relic', '#ffe45e'],
+  [536, 362, 'Crystal Relic', '#4cc9f0'],
+  [536, 238, 'Candy Relic', '#ff2e88'],
 ];
 SCENES.forEach((scene, i) => {
   const [x, y, name, color] = RELIC_PLAN[i];
