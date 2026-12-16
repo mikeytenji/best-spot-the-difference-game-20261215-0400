@@ -10,8 +10,8 @@ import {
   createGame, startRun, startScene, tapPanel, useHint, advance, tickClock, remaining,
 } from './gameState.js';
 import {
-  VIEW_W, VIEW_H, LEFT_X, RIGHT_X, PANEL_Y, buttonRects, drawBackdropPage,
-  drawBanner, drawTimer, drawBlinkLabel, drawBottomBar, drawMarkers, drawToast,
+  VIEW_W, VIEW_H, LEFT_X, RIGHT_X, PANEL_Y, buttonRects, sceneChipRect, drawBackdropPage,
+  drawBanner, drawTimer, drawBlinkLabel, drawBottomBar, drawMarkers, drawRelic, drawToast,
   drawVersusBadge, drawTitle, drawClearCard, drawPause, drawEnd, font,
 } from './hud.js';
 import { createInput } from './input.js';
@@ -233,6 +233,12 @@ function handleTapPanelPoint(px, py, canvasX, canvasY) {
       if (game.screen === 'end') playGameOver(true);
       else playSceneClear();
     }
+  } else if (result.kind === 'relic') {
+    for (const panelX of [LEFT_X, RIGHT_X]) {
+      burstLeaves(panelX + scene.relic.x, PANEL_Y + scene.relic.y, 30,
+        ['#ffd60a', '#ff8fab', '#ffffff', scene.relic.color]);
+    }
+    playFind(8);
   } else if (result.kind === 'wrong') {
     shake = 0.45;
     crack = { x: canvasX, y: canvasY, age: 0 };
@@ -280,7 +286,7 @@ const input = createInput(canvas, {
       }
     }
     for (let i = 0; i < SCENES.length; i++) {
-      if (inRect(x, y, { x: 556 + i * 74, y: 700, w: 64, h: 44 }) && i < game.unlocked) {
+      if (inRect(x, y, sceneChipRect(i)) && i < game.unlocked) {
         startScene(game, i);
         popAge = [];
         return;
@@ -359,6 +365,7 @@ function drawPlay(c, t) {
     c.strokeRect(LEFT_X + 4, PANEL_Y + 4, PANEL_W - 8, PANEL_H - 8);
   }
   drawVersusBadge(c, game);
+  drawRelic(c, game, scene, t);
   drawMarkers(c, game, scene, popAge, t);
   if ((input.mouseInPanel || input.cursorActive) && !game.paused && game.screen === 'play') {
     drawLoupe(c, input.cursorX, input.cursorY);
@@ -422,27 +429,31 @@ function applyShotState(name) {
     Object.assign(game, createGame());
     game.screen = 'end';
     game.finishedAll = true;
-    game.score = 7450;
+    game.score = 19056;
     game.totalFound = TOTAL_DIFFERENCES;
     game.bestCombo = 8;
+    game.bestBloom = 8;
     game.wrongs = 3;
-    game.unlocked = 6;
-    const scores = [1180, 1240, 1215, 1265, 1270, 1280];
+    game.unlocked = SCENES.length;
+    game.relics = SCENES.map((_, i) => i !== 10);
     game.sceneResults = SCENES.map((s, i) => ({
-      name: s.name, found: 8, of: 8, secondsUsed: 62 + i * 4,
-      wrongs: i === 2 ? 2 : i === 4 ? 1 : 0, score: scores[i], cleared: true, bonus: 700,
+      name: s.name, found: 8, of: 8, secondsUsed: 58 + i * 3,
+      wrongs: i === 2 ? 2 : i === 4 ? 1 : 0, score: 1500 + i * 16, cleared: true, bonus: 700,
     }));
     return;
   }
-  const sceneIndex = name === 'play' ? 3 : 2; // Clockwork / Butterfly
+  const sceneIndex = name === 'play' ? 6 : 2; // Moonlit Fernery / Butterfly Dome
   Object.assign(game, createGame());
-  game.unlocked = 6;
-  game.score = name === 'play' ? 3380 : 2450;
+  game.unlocked = SCENES.length;
+  game.score = name === 'play' ? 7380 : 3450;
   game.wrongs = 1;
+  game.relics = SCENES.map((_, i) => i < (name === 'play' ? 6 : 2));
   startScene(game, sceneIndex);
-  game.toast = '';
-  game.toastTimer = 0;
-  const foundIdx = name === 'play' ? [0, 2, 5] : [0, 1, 3, 5];
+  game.toast = name === 'play'
+    ? 'The lantern turned icy blue  +180  Bloom x3'
+    : 'Wing Relic still hiding - click the golden butterfly!';
+  game.toastTimer = 9;
+  const foundIdx = name === 'play' ? [0, 2, 5] : [0, 1, 3, 5, 6];
   for (const i of foundIdx) {
     game.found[i] = true;
     game.totalFound++;
@@ -450,6 +461,8 @@ function applyShotState(name) {
   game.combo = name === 'play' ? 3 : 5;
   game.comboTimer = 5;
   game.bestCombo = game.combo;
+  game.bloom = game.combo;
+  game.bestBloom = game.bloom;
   game.hintsLeft = 2;
   game.timeLeft = name === 'play' ? 74 : 82;
   popAge = game.found.map(() => 9);
@@ -470,23 +483,33 @@ function applyShotState(name) {
 // ------------------------------------------------------------- self test
 // ?test=1 plays a scripted run and writes a JSON verdict into the DOM.
 function runSelfTest() {
-  const report = { totalDifferences: TOTAL_DIFFERENCES, problems: [] };
+  const report = { totalDifferences: TOTAL_DIFFERENCES, scenes: SCENES.length, problems: [] };
   for (const scene of SCENES) report.problems.push(...validateScene(scene));
   startRun(game);
   const scene = SCENES[0];
+  // Relic Hunt: clicking the golden relic collects it, +250, no penalty.
+  const relicTap = tapPanel(game, scene.relic.x, scene.relic.y);
+  report.relicKind = relicTap.kind;
+  report.relicScore = game.score;
   let finds = 0;
   scene.diffs.forEach((diff) => {
     const c = diffCentre(scene, diff);
     if (tapPanel(game, c.x, c.y).kind === 'find') finds++;
   });
   report.scene0Finds = finds;
+  report.bloomAfterScene0 = game.bloom;
   report.screenAfterClear = game.screen;
   report.remainAfterClear = remaining(game);
   advance(game);
   report.sceneAfterAdvance = game.sceneIndex;
+  // One find grows the Bloom Chain; a wrong click wilts it to zero.
+  const first = diffCentre(SCENES[1], SCENES[1].diffs[0]);
+  tapPanel(game, first.x, first.y);
+  report.bloomAfterFind = game.bloom;
   const timeBefore = game.timeLeft;
   const wrong = tapPanel(game, 300, 540);
   report.wrongKind = wrong.kind;
+  report.bloomAfterWrong = game.bloom;
   report.wrongPenalty = Math.round(timeBefore - game.timeLeft);
   report.hintIndex = useHint(game);
   report.hintsLeft = game.hintsLeft;
@@ -497,6 +520,10 @@ function runSelfTest() {
   report.blinkByKey = blink;
   window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
   report.ok = report.problems.length === 0 && finds === 8
+    && TOTAL_DIFFERENCES === 96 && SCENES.length === 12
+    && report.relicKind === 'relic' && report.relicScore === 250
+    && report.bloomAfterScene0 === 8 && report.bloomAfterFind === 1
+    && report.bloomAfterWrong === 0
     && report.screenAfterClear === 'clear' && report.sceneAfterAdvance === 1
     && wrong.kind === 'wrong' && report.wrongPenalty === 5
     && report.hintIndex >= 0 && report.pausedByKey && report.blinkByKey;

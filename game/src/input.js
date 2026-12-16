@@ -66,7 +66,8 @@ export function createInput(canvas, handlers) {
     else if (key === 'p' || key === 'escape') handlers.onPause();
     else if (key === 'r') handlers.onRestart();
     else if (key === 'm') handlers.onMute();
-    else if (key >= '1' && key <= '6') handlers.onSceneKey(Number(key) - 1);
+    else if (key >= '1' && key <= '9') handlers.onSceneKey(Number(key) - 1);
+    else if (key === '0') handlers.onSceneKey(9);
     if (key.startsWith('arrow') || 'wasd'.includes(key)) input.cursorActive = true;
   });
 

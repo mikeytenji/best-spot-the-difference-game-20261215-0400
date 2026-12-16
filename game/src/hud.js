@@ -1,10 +1,12 @@
-// hud.js - everything around the twin panels: banner, giant remain
-// counter, timer bar, pips, found markers, title poster, clear card,
-// pause veil and the final grade screen. Canvas is 1280x800.
+// hud.js - everything around the twin panels: banner with the Bloom
+// Chain meter and Relic Hunt counter, giant remain counter, timer bar,
+// found pips, 12-scene chip strip, bloom-flower found markers, the
+// golden relic butterfly, title poster with all 12 scene cards, clear
+// card, pause veil and the final grade screen. Canvas is 1280x800.
 
 import { SCENES, PANEL_W, PANEL_H, TOTAL_DIFFERENCES } from './scenes.js';
 import { diffCentre } from './differences.js';
-import { remaining, gradeFor } from './gameState.js';
+import { remaining, gradeFor, relicsFound } from './gameState.js';
 import { shade } from './panelArt.js';
 
 export const VIEW_W = 1280;
@@ -36,6 +38,11 @@ function text(ctx, str, x, y, size, fill, align, weight) {
   ctx.textAlign = align || 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(str, x, y);
+}
+
+// Scene chip strip geometry, shared with main.js click handling.
+export function sceneChipRect(i) {
+  return { x: 548 + i * 38, y: 700, w: 34, h: 44 };
 }
 
 // Clickable HUD buttons, shared with input.js.
@@ -76,20 +83,47 @@ export function drawBackdropPage(ctx, t) {
 // Top banner: game title, scene name, the giant remain counter, score.
 export function drawBanner(ctx, game, scene, blink) {
   rr(ctx, 10, 8, VIEW_W - 20, 76, 18, INK);
-  text(ctx, 'THE GLASSHOUSE TWINS', 34, 32, 25, '#ffffff');
-  text(ctx, 'Scene ' + (game.sceneIndex + 1) + '/6 - ' + scene.name, 34, 62, 19, '#a7e8a0', 'left', 700);
+  text(ctx, 'THE GLASSHOUSE TWINS', 34, 30, 25, '#ffffff');
+  text(ctx, 'Scene ' + (game.sceneIndex + 1) + '/' + SCENES.length + ' - ' + scene.name, 34, 60, 19, '#a7e8a0', 'left', 700);
 
   const left = remaining(game);
   const pulse = 1 + Math.sin(performance.now() / 280) * 0.03;
   ctx.save();
-  ctx.translate(VIEW_W / 2, 46);
+  ctx.translate(VIEW_W / 2 - 118, 46);
   ctx.scale(pulse, pulse);
-  rr(ctx, -168, -34, 336, 68, 34, GOLD);
-  text(ctx, left + ' REMAIN', 0, 2, 52, INK, 'center', 900);
+  rr(ctx, -128, -34, 256, 68, 34, GOLD);
+  text(ctx, left + ' REMAIN', 0, 2, 46, INK, 'center', 900);
   ctx.restore();
 
+  // Bloom Chain meter: one petal pip per bloom grown this scene.
+  rr(ctx, VIEW_W / 2 + 24, 14, 196, 64, 16, '#ff5d8f');
+  text(ctx, 'BLOOM CHAIN x' + game.bloom, VIEW_W / 2 + 122, 32, 19, '#ffffff', 'center', 900);
+  for (let i = 0; i < 8; i++) {
+    const x = VIEW_W / 2 + 52 + i * 21;
+    ctx.beginPath();
+    ctx.arc(x, 60, 8, 0, Math.PI * 2);
+    ctx.fillStyle = i < game.bloom ? '#ffd60a' : 'rgba(255,255,255,0.4)';
+    ctx.fill();
+    if (i < game.bloom) {
+      ctx.beginPath();
+      ctx.arc(x, 60, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff5d8f';
+      ctx.fill();
+    }
+  }
+  // Relic Hunt counter.
+  rr(ctx, VIEW_W / 2 + 232, 14, 168, 64, 16, '#7b2cbf');
+  text(ctx, 'RELICS ' + relicsFound(game) + '/' + SCENES.length, VIEW_W / 2 + 316, 32, 19, '#ffffff', 'center', 900);
+  SCENES.forEach((s, i) => {
+    const x = VIEW_W / 2 + 252 + i * 13;
+    ctx.beginPath();
+    ctx.arc(x, 60, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = game.relics[i] ? '#ffd60a' : 'rgba(255,255,255,0.35)';
+    ctx.fill();
+  });
+
   text(ctx, 'SCORE ' + game.score, VIEW_W - 34, 30, 27, '#ffffff', 'right');
-  const comboText = game.combo > 1 ? 'COMBO x' + game.combo : 'Find twins fast for combos';
+  const comboText = game.combo > 1 ? 'COMBO x' + game.combo : TOTAL_DIFFERENCES + ' differences - 12 scenes';
   text(ctx, comboText, VIEW_W - 34, 60, 19, game.combo > 1 ? GOLD : '#cfe8d4', 'right', 700);
 }
 
@@ -136,16 +170,23 @@ export function drawBottomBar(ctx, game, scene) {
   text(ctx, 'Hints left: ' + game.hintsLeft + '   Wrong clicks: ' + game.wrongs, 34, 742, 19, INK, 'left', 700);
   text(ctx, 'Click a difference - hold SPACE blink - H hint - P pause', 34, 770, 18, '#4b6b58', 'left', 700);
 
-  // Scene chips 1-6, locked ones greyed with a padlock dot.
+  // Scene chips 1-12, locked ones greyed; a gold dot marks a scene
+  // whose relic butterfly has already been collected.
   SCENES.forEach((s, i) => {
-    const x = 556 + i * 74;
+    const chip = sceneChipRect(i);
     const open = i < game.unlocked;
     const active = i === game.sceneIndex;
-    rr(ctx, x, 700, 64, 44, 12, active ? LEAF : open ? '#dff3e2' : '#e5e7eb');
-    text(ctx, String(i + 1), x + 32, 716, 22, active ? '#ffffff' : INK, 'center', 900);
-    text(ctx, open ? s.name.split(' ')[0] : 'LOCKED', x + 32, 736, 11, active ? '#d9f2e2' : '#6b7f70', 'center', 800);
+    rr(ctx, chip.x, chip.y, chip.w, chip.h, 10, active ? LEAF : open ? '#dff3e2' : '#e5e7eb');
+    text(ctx, String(i + 1), chip.x + chip.w / 2, chip.y + 15, 18, active ? '#ffffff' : INK, 'center', 900);
+    text(ctx, open ? s.name.slice(0, 4) : 'LOCK', chip.x + chip.w / 2, chip.y + 34, 9, active ? '#d9f2e2' : '#6b7f70', 'center', 800);
+    if (game.relics[i]) {
+      ctx.beginPath();
+      ctx.arc(chip.x + chip.w - 6, chip.y + 6, 5, 0, Math.PI * 2);
+      ctx.fillStyle = GOLD;
+      ctx.fill();
+    }
   });
-  text(ctx, TOTAL_DIFFERENCES + ' differences - twin loupe follows your mouse', 556, 766, 17, '#4b6b58', 'left', 700);
+  text(ctx, TOTAL_DIFFERENCES + ' diffs - 12 scenes - loupe 1.9x - golden relic +250', 548, 766, 16, '#4b6b58', 'left', 700);
 
   for (const b of buttonRects(game)) {
     rr(ctx, b.x, b.y, b.w, b.h, 12, b.id === 'hint' ? GOLD : INK);
@@ -177,6 +218,18 @@ export function drawMarkers(ctx, game, scene, popAge, t) {
       ctx.arc(panelX + c.x, PANEL_Y + c.y, 6, 0, Math.PI * 2);
       ctx.fillStyle = '#ff2e88';
       ctx.fill();
+      // Bloom Chain flower: petals grow around every found ring, one
+      // petal ring per bloom in the current chain.
+      const petals = 6 + Math.min(6, game.bloom);
+      for (let p = 0; p < petals; p++) {
+        const a = (p / petals) * Math.PI * 2 + t * 0.6;
+        const px = panelX + c.x + Math.cos(a) * (r + 13);
+        const py = PANEL_Y + c.y + Math.sin(a) * (r + 13);
+        ctx.beginPath();
+        ctx.ellipse(px, py, 9, 5.5, a, 0, Math.PI * 2);
+        ctx.fillStyle = p % 2 ? '#ff8fab' : '#ffd60a';
+        ctx.fill();
+      }
     });
     if (game.hintIndex >= 0 && game.hintTimer > 0) {
       const c = diffCentre(scene, scene.diffs[game.hintIndex]);
@@ -190,6 +243,57 @@ export function drawMarkers(ctx, game, scene, popAge, t) {
       ctx.setLineDash([]);
       text(ctx, 'HINT', panelX + c.x, PANEL_Y + c.y - r - 18, 22, '#b45309', 'center', 900);
     }
+  }
+}
+
+// The golden relic butterfly, glowing at the same spot on both twins
+// until collected; afterwards a small gold badge marks the spot.
+export function drawRelic(ctx, game, scene, t) {
+  if (!scene.relic) return;
+  const collected = game.relics[game.sceneIndex];
+  for (const panelX of [LEFT_X, RIGHT_X]) {
+    const cx = panelX + scene.relic.x;
+    const cy = PANEL_Y + scene.relic.y + (collected ? 0 : Math.sin(t * 2.4) * 5);
+    if (collected) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+      ctx.fillStyle = GOLD;
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      text(ctx, '✓', cx, cy + 1, 19, INK, 'center', 900);
+      continue;
+    }
+    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 52);
+    glow.addColorStop(0, 'rgba(255,214,90,0.75)');
+    glow.addColorStop(1, 'rgba(255,214,90,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - 56, cy - 56, 112, 112);
+    const flap = 0.55 + Math.abs(Math.sin(t * 8)) * 0.45;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + dir * 19 * flap, cy - 10, 21 * flap, 14, dir * -0.55, 0, Math.PI * 2);
+      ctx.fillStyle = scene.relic.color;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx + dir * 15 * flap, cy + 11, 16 * flap, 11, dir * 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = GOLD;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx + dir * 22 * flap, cy - 12, 5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 5.5, 19, 0, 0, Math.PI * 2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy - 21, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+    text(ctx, 'RELIC +250', cx, cy - 44, 15, '#b45309', 'center', 900);
   }
 }
 
@@ -224,16 +328,16 @@ export function drawTitle(ctx, game, drawTwinPreview, t) {
   text(ctx, 'THE', 72, 72, 34, GOLD, 'left', 900);
   text(ctx, 'GLASSHOUSE', 72, 118, 62, '#ffffff', 'left', 900);
   text(ctx, 'TWINS', 72, 176, 62, '#a7e8a0', 'left', 900);
-  text(ctx, '6 conservatory scenes - 48 differences', 72, 252, 27, INK, 'left', 900);
+  text(ctx, '12 conservatory scenes - 96 differences', 72, 252, 27, INK, 'left', 900);
   text(ctx, 'Two near-identical glasshouse pictures.', 72, 292, 23, '#33523f', 'left', 700);
   text(ctx, 'Spot all 8 changes in each before time runs out.', 72, 326, 23, '#33523f', 'left', 700);
 
   const how = [
     ['CLICK', 'a difference on either twin'],
     ['SPACE', 'hold to blink-compare'],
-    ['MOUSE', 'twin loupe on both sides'],
-    ['H', 'hint ring (costs time and points)'],
-    ['ARROWS + ENTER', 'full keyboard play'],
+    ['MOUSE', 'twin loupe 1.9x on both sides'],
+    ['BLOOM', 'chain finds, grow blooms'],
+    ['RELIC', 'click the golden butterfly, +250'],
   ];
   how.forEach(([key, desc], i) => {
     const y = 376 + i * 46;
@@ -256,26 +360,27 @@ export function drawTitle(ctx, game, drawTwinPreview, t) {
   rr(ctx, 636, 342, 608, 44, 22, CORAL);
   text(ctx, 'Same scene... 8 things changed. Can you see them?', 940, 365, 23, '#ffffff', 'center', 900);
 
+  // All 12 scene cards: 4 across, 3 rows, each with its relic name.
   SCENES.forEach((s, i) => {
-    const x = 636 + (i % 3) * 208;
-    const y = 402 + Math.floor(i / 3) * 144;
-    rr(ctx, x, y, 192, 132, 18, PAPER);
+    const x = 636 + (i % 4) * 156;
+    const y = 398 + Math.floor(i / 4) * 104;
+    rr(ctx, x, y, 144, 94, 14, PAPER);
     ctx.strokeStyle = shade(s.frame, 0);
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.roundRect(x, y, 192, 132, 18);
+    ctx.roundRect(x, y, 144, 94, 14);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(x + 34, y + 36, 22, 0, Math.PI * 2);
+    ctx.arc(x + 24, y + 26, 16, 0, Math.PI * 2);
     ctx.fillStyle = s.accent;
     ctx.fill();
-    text(ctx, String(i + 1), x + 34, y + 37, 24, '#ffffff', 'center', 900);
-    text(ctx, s.name.split(' ')[0], x + 66, y + 30, 21, INK, 'left', 900);
-    text(ctx, s.name.split(' ').slice(1).join(' '), x + 66, y + 54, 19, INK, 'left', 800);
-    text(ctx, s.tag, x + 18, y + 88, 14, '#4b6b58', 'left', 700);
-    text(ctx, '8 diffs - ' + s.seconds + 's', x + 18, y + 112, 16, LEAF, 'left', 900);
+    text(ctx, String(i + 1), x + 24, y + 27, 18, '#ffffff', 'center', 900);
+    text(ctx, s.name.split(' ')[0], x + 47, y + 20, 16, INK, 'left', 900);
+    text(ctx, s.name.split(' ').slice(1).join(' '), x + 47, y + 39, 11, INK, 'left', 800);
+    text(ctx, '8 diffs - ' + s.seconds + 's', x + 14, y + 64, 14, LEAF, 'left', 900);
+    text(ctx, s.relic.name, x + 14, y + 82, 12, '#b45309', 'left', 800);
   });
-  text(ctx, 'Wrong click -5s - hint -10s - combo chains raise every find', 940, 716, 19, '#4b6b58', 'center', 700);
+  text(ctx, 'Blink-compare - loupe 1.9x - Bloom Chain - 12 golden relics', 940, 732, 19, '#4b6b58', 'center', 900);
 }
 
 // --------------------------------------------------------------- clear card
@@ -319,7 +424,7 @@ export function drawEnd(ctx, game, drawTwinPreview, t) {
   drawTwinPreview(ctx, 868, 216, 0.315);
   rr(ctx, 40, 36, 800, 150, 26, INK);
   text(ctx, 'THE GLASSHOUSE TWINS', 76, 82, 34, GOLD, 'left', 900);
-  text(ctx, game.finishedAll ? 'All 6 scenes cleared!' : 'Run complete', 76, 134, 44, '#ffffff', 'left', 900);
+  text(ctx, game.finishedAll ? 'All 12 scenes cleared!' : 'Run complete', 76, 134, 44, '#ffffff', 'left', 900);
 
   // Giant grade medallion.
   const grade = gradeFor(game);
@@ -338,26 +443,40 @@ export function drawEnd(ctx, game, drawTwinPreview, t) {
   text(ctx, grade, 196, 352, 150, INK, 'center', 900);
   text(ctx, 'GRADE', 196, 492, 26, INK, 'center', 900);
 
-  text(ctx, 'SCORE ' + game.score, 372, 262, 46, INK, 'left', 900);
-  text(ctx, 'Differences found ' + game.totalFound + ' / ' + TOTAL_DIFFERENCES, 372, 316, 27, '#33523f', 'left', 800);
-  text(ctx, 'Best combo x' + Math.max(1, game.bestCombo) + ' - wrong clicks ' + game.wrongs, 372, 356, 25, '#33523f', 'left', 700);
+  text(ctx, 'SCORE ' + game.score, 372, 252, 46, INK, 'left', 900);
+  text(ctx, 'Differences found ' + game.totalFound + ' / ' + TOTAL_DIFFERENCES, 372, 302, 27, '#33523f', 'left', 800);
+  text(ctx, 'Best combo x' + Math.max(1, game.bestCombo) + ' - best Bloom x' + game.bestBloom
+    + ' - wrong ' + game.wrongs, 372, 340, 23, '#33523f', 'left', 700);
 
-  // Per-scene score bars.
+  // Per-scene score bars, two columns of six.
   const maxBar = Math.max(600, ...game.sceneResults.map((r) => (r ? r.score : 0)));
   SCENES.forEach((s, i) => {
     const r = game.sceneResults[i];
-    const y = 408 + i * 44;
-    text(ctx, (i + 1) + ' ' + s.name, 372, y, 19, INK, 'left', 800);
-    rr(ctx, 372, y + 12, 330, 16, 8, 'rgba(23,53,42,0.14)');
-    if (r && r.score > 0) rr(ctx, 372, y + 12, 330 * Math.min(1, r.score / maxBar), 16, 8, r.cleared ? '#22c55e' : GOLD);
-    text(ctx, r ? r.found + '/8 - ' + r.score + ' pts' : 'not played', 716, y + 20, 18, '#4b6b58', 'left', 800);
+    const x = 372 + Math.floor(i / 6) * 252;
+    const y = 382 + (i % 6) * 42;
+    text(ctx, (i + 1) + ' ' + s.name, x, y, 15, INK, 'left', 800);
+    rr(ctx, x, y + 11, 150, 13, 7, 'rgba(23,53,42,0.14)');
+    if (r && r.score > 0) rr(ctx, x, y + 11, 150 * Math.min(1, r.score / maxBar), 13, 7, r.cleared ? '#22c55e' : GOLD);
+    text(ctx, r ? r.found + '/8 ' + r.score : '-', x + 158, y + 18, 15, '#4b6b58', 'left', 800);
   });
 
-  rr(ctx, 76, 660, 420, 84, 42, LEAF);
-  text(ctx, 'PLAY AGAIN', 286, 703, 36, '#ffffff', 'center', 900);
-  text(ctx, 'Enter or click - beat your grade', 286, 766, 19, '#4b6b58', 'center', 700);
+  // Relic collection strip: 12 golden butterflies, filled when found.
+  rr(ctx, 372, 642, 504, 62, 18, '#7b2cbf');
+  text(ctx, 'RELIC COLLECTION ' + relicsFound(game) + '/' + SCENES.length, 392, 664, 19, '#ffffff', 'left', 900);
+  SCENES.forEach((s, i) => {
+    const x = 396 + i * 40;
+    ctx.beginPath();
+    ctx.arc(x, 692, 12, 0, Math.PI * 2);
+    ctx.fillStyle = game.relics[i] ? GOLD : 'rgba(255,255,255,0.3)';
+    ctx.fill();
+    text(ctx, game.relics[i] ? '✓' : String(i + 1), x, 693, 14, game.relics[i] ? INK : '#ffffff', 'center', 900);
+  });
+
+  rr(ctx, 76, 660, 262, 84, 42, LEAF);
+  text(ctx, 'PLAY AGAIN', 207, 703, 32, '#ffffff', 'center', 900);
+  text(ctx, 'Enter or click - beat your grade', 207, 766, 17, '#4b6b58', 'center', 700);
   rr(ctx, 868, 428, 386, 64, 32, CORAL);
-  text(ctx, '48 differences - 6 scenes', 1061, 461, 25, '#ffffff', 'center', 900);
-  text(ctx, 'Blink-compare and the twin', 1061, 536, 21, '#33523f', 'center', 700);
-  text(ctx, 'loupe found them all.', 1061, 566, 21, '#33523f', 'center', 700);
+  text(ctx, '96 differences - 12 scenes', 1061, 461, 25, '#ffffff', 'center', 900);
+  text(ctx, 'Blink-compare, loupe 1.9x,', 1061, 528, 21, '#33523f', 'center', 700);
+  text(ctx, 'Bloom Chain and Relic Hunt.', 1061, 558, 21, '#33523f', 'center', 700);
 }

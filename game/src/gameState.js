@@ -1,14 +1,19 @@
 // gameState.js - the rules of The Glasshouse Twins: scene flow, timer,
-// score, combo chain, hints and grading. Rendering and input live in
-// hud.js / input.js; this module only moves numbers and flags.
+// score, combo chain, Bloom Chain (every find grows a bloom flower on
+// both twins and fills the bloom meter), Relic Hunt (one golden relic
+// butterfly hidden per scene, +250 when clicked), hints and grading.
+// Rendering and input live in hud.js / input.js; this module only moves
+// numbers and flags.
 
-import { SCENES } from './scenes.js';
+import { SCENES, TOTAL_DIFFERENCES } from './scenes.js';
 import { hitDifference } from './differences.js';
 
 export const WRONG_TIME_PENALTY = 5;
 export const HINT_TIME_PENALTY = 10;
 export const HINT_SCORE_PENALTY = 150;
 export const COMBO_WINDOW = 6;
+export const RELIC_POINTS = 250;
+export const RELIC_RADIUS = 38;
 
 export function createGame() {
   return {
@@ -22,6 +27,9 @@ export function createGame() {
     combo: 0,
     comboTimer: 0,
     bestCombo: 0,
+    bloom: 0, // blooms grown this scene by the Bloom Chain
+    bestBloom: 0,
+    relics: SCENES.map(() => false), // Relic Hunt collection, one per scene
     streak: 0,
     hintsLeft: 0,
     hintIndex: -1,
@@ -52,12 +60,13 @@ export function startScene(game, index) {
   game.timeLeft = scene.seconds;
   game.combo = 0;
   game.comboTimer = 0;
+  game.bloom = 0;
   game.hintsLeft = scene.hints;
   game.hintIndex = -1;
   game.hintTimer = 0;
   game.sceneScoreStart = game.score;
   game.sceneWrongsStart = game.wrongs;
-  game.toast = scene.name + ' - find 8 differences';
+  game.toast = scene.name + ' - find ' + scene.diffs.length + ' differences + the golden relic';
   game.toastTimer = 2.6;
 }
 
@@ -65,11 +74,27 @@ export function remaining(game) {
   return game.found.filter((f) => !f).length;
 }
 
+export function relicsFound(game) {
+  return game.relics.filter(Boolean).length;
+}
+
 // A click (or Enter press) at panel coordinates. Returns what happened
-// so main.js can fire particles and sounds: 'find' | 'wrong' | 'ignore'.
+// so main.js can fire particles and sounds:
+// 'find' | 'relic' | 'wrong' | 'ignore'.
 export function tapPanel(game, x, y) {
   if (game.screen !== 'play' || game.paused) return { kind: 'ignore' };
   const scene = SCENES[game.sceneIndex];
+  // Relic Hunt: the golden relic butterfly is checked before the
+  // differences, so collecting it never counts as a wrong click.
+  if (!game.relics[game.sceneIndex] && scene.relic
+      && Math.hypot(x - scene.relic.x, y - scene.relic.y) <= RELIC_RADIUS) {
+    game.relics[game.sceneIndex] = true;
+    game.score += RELIC_POINTS;
+    game.toast = scene.relic.name + ' collected! +' + RELIC_POINTS
+      + '  (' + relicsFound(game) + '/' + SCENES.length + ' relics)';
+    game.toastTimer = 2.6;
+    return { kind: 'relic', gained: RELIC_POINTS };
+  }
   const hit = hitDifference(scene, game.found, x, y);
   if (hit >= 0) {
     game.found[hit] = true;
@@ -77,11 +102,15 @@ export function tapPanel(game, x, y) {
     game.combo = game.comboTimer > 0 ? game.combo + 1 : 1;
     game.comboTimer = COMBO_WINDOW;
     game.bestCombo = Math.max(game.bestCombo, game.combo);
+    // Bloom Chain: every find grows one more bloom on both twins; a
+    // wrong click wilts the chain back to zero.
+    game.bloom++;
+    game.bestBloom = Math.max(game.bestBloom, game.bloom);
     game.streak++;
-    const gained = 100 + (game.combo - 1) * 40;
+    const gained = 100 + (game.combo - 1) * 40 + game.bloom * 10;
     game.score += gained;
     if (game.hintIndex === hit) game.hintIndex = -1;
-    game.toast = scene.diffs[hit].label + '  +' + gained;
+    game.toast = scene.diffs[hit].label + '  +' + gained + '  Bloom x' + game.bloom;
     game.toastTimer = 2.4;
     if (remaining(game) === 0) finishScene(game, true);
     return { kind: 'find', index: hit, gained, combo: game.combo };
@@ -90,6 +119,7 @@ export function tapPanel(game, x, y) {
   game.streak = 0;
   game.combo = 0;
   game.comboTimer = 0;
+  game.bloom = 0; // the Bloom Chain wilts on a wrong click
   game.timeLeft = Math.max(0, game.timeLeft - WRONG_TIME_PENALTY);
   game.toast = 'Not a difference: -' + WRONG_TIME_PENALTY + ' seconds';
   game.toastTimer = 1.8;
@@ -177,7 +207,7 @@ export function tickClock(game, dt) {
 }
 
 export function gradeFor(game) {
-  const maxScore = 48 * 100 + 6 * 900;
+  const maxScore = TOTAL_DIFFERENCES * 160 + SCENES.length * (900 + RELIC_POINTS);
   const ratio = game.score / maxScore;
   if (game.finishedAll && ratio > 0.62) return 'S';
   if (ratio > 0.5) return 'A';

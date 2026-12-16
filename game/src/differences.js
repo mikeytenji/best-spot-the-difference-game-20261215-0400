@@ -13,6 +13,8 @@ export function diffCentre(scene, diff) {
     hangingplant: 6, grapes: 26, orangetree: 92, sunflower: 96, ladder: 88,
     armchair: 56, birdcage: 82, umbrella: 84, clock: 52, gear: 40,
     bookshelf: 56, telescope: 62, globe: 58, fern: 58, plant: 56,
+    cactus: 84, lantern: 56, pumpkin: 36, snowman: 76, coral: 66,
+    jar: 48, pine: 92, seahorse: 52,
   };
   const lift = (lifts[ob.t] !== undefined ? lifts[ob.t] : 44) * ob.s;
   return { x: ob.x, y: Math.max(30, ob.y - lift), r: diff.r };
@@ -78,5 +80,22 @@ export function validateScene(scene) {
     if (c.r < 28 || c.r > 54) problems.push(scene.id + ' diff ' + i + ' radius ' + c.r);
     if (!diff.flag && !scene.objects[diff.obj]) problems.push(scene.id + ' diff ' + i + ' bad object');
   });
+  // No two centres may sit so close that one click is ambiguous, and the
+  // relic must stay clear of every difference centre.
+  for (let i = 0; i < scene.diffs.length; i++) {
+    for (let j = i + 1; j < scene.diffs.length; j++) {
+      const a = diffCentre(scene, scene.diffs[i]);
+      const b = diffCentre(scene, scene.diffs[j]);
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 56) {
+        problems.push(scene.id + ' diffs ' + i + '/' + j + ' centres too close');
+      }
+    }
+    if (scene.relic) {
+      const c = diffCentre(scene, scene.diffs[i]);
+      if (Math.hypot(c.x - scene.relic.x, c.y - scene.relic.y) < 64) {
+        problems.push(scene.id + ' relic overlaps diff ' + i);
+      }
+    }
+  }
   return problems;
 }
